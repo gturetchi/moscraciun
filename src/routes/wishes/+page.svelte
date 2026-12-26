@@ -3,6 +3,8 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PageProps } from './$types';
 
+	const CHECK_TIME = 20_000; // between looks for new letters
+
 	let { data }: PageProps = $props();
 
 	// The plain list is for screen readers, reduced motion, and devices without 3D.
@@ -12,17 +14,52 @@
 	let opened = $state('');
 	let explored = $state(false);
 
+	// Letters written by others while this page is open.
+	let arrived = $state.raw<PageProps['data']['wishes']>([]);
+	const wishes = $derived([
+		...arrived.filter(({ id }) => !data.wishes.some((wish) => wish.id === id)),
+		...data.wishes
+	]);
+	let scene: ReturnType<typeof import('#lib/scene/letters.js').mountLetters> | undefined;
+
+	onMount(() => {
+		let latest = Math.max(0, ...data.wishes.map((wish) => wish.id));
+		let checking = false;
+		async function check() {
+			if (checking || document.hidden || view === 'loading') return;
+			checking = true;
+			try {
+				const response = await fetch(`/wishes/new?after=${latest}`);
+				if (!response.ok) return;
+				for (const wish of (await response.json()) as typeof arrived) {
+					latest = wish.id;
+					arrived = [wish, ...arrived];
+					scene?.add(wish);
+				}
+			} catch {
+				// Offline for a moment; the next check catches up.
+			} finally {
+				checking = false;
+			}
+		}
+		const timer = setInterval(check, CHECK_TIME);
+		document.addEventListener('visibilitychange', check);
+		return () => {
+			clearInterval(timer);
+			document.removeEventListener('visibilitychange', check);
+		};
+	});
+
 	onMount(() => {
 		if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
 			view = 'list';
 			return;
 		}
-		let remove: (() => void) | undefined;
 		let left = false;
 		import('#lib/scene/letters.js')
 			.then(({ mountLetters }) => {
 				if (left) return;
-				remove = mountLetters(stage, data.wishes, {
+				scene = mountLetters(stage, data.wishes, {
 					own: data.own,
 					onopen(wish) {
 						opened = wish.text;
@@ -39,7 +76,8 @@
 			});
 		return () => {
 			left = true;
-			remove?.();
+			scene?.remove();
+			scene = undefined;
 		};
 	});
 </script>
@@ -56,7 +94,7 @@
 		<p class={['hint', explored && 'gone']} aria-hidden="true">{m.explore_hint()}</p>
 	{/if}
 	<ul class={{ 'sr-only': view !== 'list' }}>
-		{#each data.wishes as wish (wish.id)}
+		{#each wishes as wish (wish.id)}
 			<li>{wish.text}</li>
 		{/each}
 	</ul>

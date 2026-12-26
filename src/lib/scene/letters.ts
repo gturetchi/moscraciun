@@ -42,6 +42,9 @@ const OWN_TIME = 10; // seconds the visitor's own letter stays in front of them
 const OWN_DISTANCE = 5.2;
 const FADE_TIME = 1.2;
 const MAX_FLIGHT = 18; // units per second
+const GLIDE = 2.2; // how quickly flying slows down
+const ARRIVAL_DISTANCE = 6; // from the camera to a letter that was just written
+const ARRIVAL_TIME = 6; // seconds it stays there before it drifts away
 const PERSONAL_SPACE = 2.2; // things drift aside when the camera flies through
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
@@ -52,7 +55,7 @@ const shuffle = <T>(items: T[]) =>
 		.map(({ item }) => item);
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
-/** Fills `element` with a 3D space of toys and flying letters. Returns a function that removes it. */
+/** Fills `element` with a 3D space of toys and flying letters, until `remove` is called. */
 export function mountLetters(element: HTMLElement, wishes: Wish[], options: Options) {
 	const setup = element.clientWidth < 640 ? PHONE : DESKTOP;
 
@@ -195,7 +198,7 @@ export function mountLetters(element: HTMLElement, wishes: Wish[], options: Opti
 	sheet.computeVertexNormals();
 
 	const waiting = [...wishes];
-	const letters = letterSpots.slice(0, letterCount).map((position, i) => {
+	function createLetter(position: THREE.Vector3, speed: number, age: number) {
 		const mesh = new THREE.Mesh(
 			sheet,
 			new THREE.MeshStandardMaterial({ roughness: 1, side: THREE.DoubleSide })
@@ -205,15 +208,19 @@ export function mountLetters(element: HTMLElement, wishes: Wish[], options: Opti
 		return {
 			mesh,
 			position,
-			velocity: new THREE.Vector3().randomDirection().multiplyScalar(i ? 0.3 : 0.05),
+			velocity: new THREE.Vector3().randomDirection().multiplyScalar(speed),
 			phase: random(0, 100),
 			aspect: 1,
 			shown: 0,
-			// Different ages, so letters change one at a time.
-			age: i ? random(0, READING_TIME * 0.7) : 0,
+			age,
+			held: 0,
 			wish: undefined as Wish | undefined
 		};
-	});
+	}
+	const letters = letterSpots.slice(0, letterCount).map((position, i) =>
+		// Different ages, so letters change one at a time.
+		i ? createLetter(position, 0.3, random(0, READING_TIME * 0.7)) : createLetter(position, 0.05, 0)
+	);
 	type Letter = (typeof letters)[number];
 
 	async function write(letter: Letter) {
@@ -231,6 +238,57 @@ export function mountLetters(element: HTMLElement, wishes: Wish[], options: Opti
 		letter.mesh.visible = true;
 	}
 	letters.forEach((letter) => void write(letter));
+
+	/** A spot the visitor is looking at, with as little as possible in front of it or near it. */
+	function spotAhead() {
+		const things = spots();
+		// Where the camera will be once it stops gliding.
+		const eye = camera.position.clone().addScaledVector(heading, Math.max(0, speed) / GLIDE);
+		const height = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * ARRIVAL_DISTANCE;
+		const width = height * camera.aspect;
+		const line = new THREE.Line3(eye);
+		const nearest = new THREE.Vector3();
+		let best = new THREE.Vector3();
+		let bestGap = -1;
+		for (let i = 0; i < 30; i++) {
+			const spot = new THREE.Vector3(
+				random(-1, 1) * Math.max(0, width * 0.7 - setup.paper / 2),
+				random(-0.45, 0.45) * height,
+				-ARRIVAL_DISTANCE
+			)
+				.applyQuaternion(camera.quaternion)
+				.add(eye);
+			line.end = spot;
+			const gap = Math.min(
+				99,
+				...things.map((thing) => line.closestPointToPoint(thing, true, nearest).distanceTo(thing))
+			);
+			if (gap > bestGap) [best, bestGap] = [spot, gap];
+		}
+		return best;
+	}
+
+	/** Shows a letter that was just written, in front of the visitor wherever they are. */
+	function add(wish: Wish) {
+		const spot = spotAhead();
+		let letter: Letter;
+		if (letters.length < setup.letters) {
+			letter = createLetter(spot, 0.05, 0);
+			letters.push(letter);
+		} else {
+			// Full: the letter farthest away makes room, and its wish returns later.
+			const distance = (other: Letter) => other.position.distanceTo(camera.position);
+			letter = letters
+				.slice(ownTime > 0 ? 1 : 0)
+				.reduce((a, b) => (distance(b) > distance(a) ? b : a));
+			letter.position.copy(spot);
+			letter.velocity.setLength(0.05);
+			letter.age = 0;
+		}
+		letter.held = ARRIVAL_TIME;
+		waiting.unshift(wish);
+		void write(letter);
+	}
 
 	const sway = new THREE.Quaternion();
 	const tilt = new THREE.Euler();
@@ -252,6 +310,10 @@ export function mountLetters(element: HTMLElement, wishes: Wish[], options: Opti
 		}
 		for (const letter of letters) {
 			const { mesh } = letter;
+			if (letter.held > 0) {
+				letter.held -= delta;
+				letter.velocity.set(0, 0, 0); // the others make way
+			}
 			// A letter left behind comes back ahead, with the next wish if there is one.
 			if (recycle(letter.position, bubble, spots(letter.position)) && waiting.length > 0) {
 				letter.age = 0;
@@ -286,7 +348,7 @@ export function mountLetters(element: HTMLElement, wishes: Wish[], options: Opti
 	}
 
 	/** Everything a recycled toy or letter should keep away from. */
-	const spots = (except: THREE.Vector3) =>
+	const spots = (except?: THREE.Vector3) =>
 		[...toys.map((toy) => toy.home), ...letters.map((letter) => letter.position)].filter(
 			(spot) => spot !== except
 		);
@@ -362,7 +424,7 @@ export function mountLetters(element: HTMLElement, wishes: Wish[], options: Opti
 		// Camera and centre travel together, so there is always as much space ahead as before.
 		camera.position.addScaledVector(heading, speed * delta);
 		controls.target.addScaledVector(heading, speed * delta);
-		speed *= Math.exp(-2.2 * delta);
+		speed *= Math.exp(-GLIDE * delta);
 	}
 
 	// ---- Opening a letter ----
@@ -413,7 +475,7 @@ export function mountLetters(element: HTMLElement, wishes: Wish[], options: Opti
 		renderer.render(scene, camera);
 	});
 
-	return () => {
+	function remove() {
 		disposed = true;
 		clearTimeout(idle);
 		renderer.setAnimationLoop(null);
@@ -425,7 +487,9 @@ export function mountLetters(element: HTMLElement, wishes: Wish[], options: Opti
 		// Browsers allow only a few live 3D contexts; do not wait for garbage collection.
 		renderer.forceContextLoss();
 		canvas.remove();
-	};
+	}
+
+	return { add, remove };
 }
 
 function free(root: THREE.Object3D) {

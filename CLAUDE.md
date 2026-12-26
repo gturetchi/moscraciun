@@ -28,5 +28,6 @@ Roadmap and open decisions: `PLAN.md`.
 - Sound: `src/lib/Music.svelte` (looping music and its on/off button, shown in `src/lib/Menu.svelte`) and `src/lib/sound.ts` (bell, keystrokes). Browsers block sound until the first tap.
 - `+layout.svelte` makes `getLocale()` reactive in the browser, so `m.key()` used in markup updates when the language changes. No reload or `{#key}` needed.
 - `/wishes` is a three.js scene (`src/lib/scene/`), loaded only on that page: orbit and flying camera in `letters.ts`, letter flight and endless recycling in `fly.ts`, endless background and snow in `space.ts`, amounts in `setup.ts`. The toys in `src/lib/assets/toys` are reduced copies: gltf-transform `optimize` with meshopt, 512px WebP textures and simplify ratio 0.1. The sweets in `src/lib/assets/sweets` use 1024px textures, to keep the wrappers readable, and ratio 0.12.
+- While `/wishes` is open it asks `/wishes/new?after=<id>` for new letters every 20 seconds; `add` in `letters.ts` places each one in front of the visitor.
 - The plain list in `/wishes` stays in the page for screen readers, reduced motion and devices without WebGL.
 - Deployment: `DEPLOY.md`, `Dockerfile`, `deploy/`, `.github/workflows/deploy.yml`. Pushing to `main` deploys. Migrations in `drizzle/` run when the server starts (`src/hooks.server.ts`).
