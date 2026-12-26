@@ -28,7 +28,15 @@ const toyUrls = Object.values(
 		eager: true
 	})
 );
+const sweetUrls = Object.values(
+	import.meta.glob<string>('../assets/sweets/*.glb', {
+		query: '?url',
+		import: 'default',
+		eager: true
+	})
+);
 
+const SWEET_SIZE = 0.75; // next to the toys
 const READING_TIME = 35; // seconds before a letter makes room for the next wish
 const OWN_TIME = 10; // seconds the visitor's own letter stays in front of them
 const OWN_DISTANCE = 5.2;
@@ -37,6 +45,11 @@ const MAX_FLIGHT = 18; // units per second
 const PERSONAL_SPACE = 2.2; // things drift aside when the camera flies through
 
 const random = (min: number, max: number) => min + Math.random() * (max - min);
+const shuffle = <T>(items: T[]) =>
+	items
+		.map((item) => ({ item, order: Math.random() }))
+		.sort((a, b) => a.order - b.order)
+		.map(({ item }) => item);
 const ease = (t: number) => 1 - (1 - t) ** 3;
 
 /** Fills `element` with a 3D space of toys and flying letters. Returns a function that removes it. */
@@ -104,10 +117,15 @@ export function mountLetters(element: HTMLElement, wishes: Wish[], options: Opti
 	];
 
 	// ---- Toys ----
-	const urls = toyUrls
-		.map((url) => ({ url, order: Math.random() }))
-		.sort((a, b) => a.order - b.order)
-		.map(({ url }) => url);
+	// Toys and sweets take turns, each in random order, so every visit shows a mix of both.
+	const pools = [shuffle(toyUrls), shuffle(sweetUrls)];
+	const models = Array.from(
+		{ length: Math.min(setup.toys, toyUrls.length + sweetUrls.length) },
+		(_, i) => {
+			const sweet = pools[0].length === 0 || (i % 2 === 1 && pools[1].length > 0);
+			return { url: pools[sweet ? 1 : 0].pop()!, sweet };
+		}
+	);
 	const toys = toySpots.map((home) => {
 		const group = new THREE.Group();
 		group.rotation.y = random(0, Math.PI * 2);
@@ -124,16 +142,22 @@ export function mountLetters(element: HTMLElement, wishes: Wish[], options: Opti
 		};
 	});
 	const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-	urls.slice(0, setup.toys).forEach(async (url, i) => {
+	models.forEach(async ({ url, sweet }, i) => {
 		try {
 			const model = (await loader.loadAsync(url)).scene;
 			if (disposed) return free(model);
 			// The model's origin is the top of its cap; spin around the middle instead.
 			const box = new THREE.Box3().setFromObject(model);
 			model.position.sub(box.getCenter(new THREE.Vector3()));
+			const item = new THREE.Group().add(model);
+			if (sweet) {
+				// Toys hang from their cap; sweets tumble any way up.
+				item.scale.setScalar(SWEET_SIZE);
+				item.rotation.set(random(-0.7, 0.7), 0, random(0, Math.PI * 2));
+			}
 			// With more spots than models, some toys appear twice and share their geometry.
-			for (let n = i; n < toys.length; n += urls.length) {
-				toys[n].group.add(n === i ? model : model.clone());
+			for (let n = i; n < toys.length; n += models.length) {
+				toys[n].group.add(n === i ? item : item.clone());
 				toys[n].loaded = true;
 			}
 		} catch (error) {
