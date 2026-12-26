@@ -1,4 +1,25 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"site_title": "Moș Crăciun"
+	"site_title": "Moș Crăciun",
+	"site_description": "Scrie-i din nou o scrisoare lui Moș Crăciun.",
+	"sound_hint": "Recomandăm să pornești sunetul",
+	"question_when": "Când ai scris ultima dată o scrisoare lui Moș Crăciun?",
+	"question_then": "Ce îți doreai când erai copil?",
+	"question_now": "Ce îți dorești acum?",
+	"write_here": "scrie aici…",
+	"next": "Continuă",
+	"contact_title": "Cine îi scrie Moșului?",
+	"contact_name": "Numele tău (opțional)",
+	"contact_details": "Email sau telefon (opțional)",
+	"contact_note": "Dorința ta va apărea pe pagina cu scrisori, fără nume. Numele și datele de contact nu sunt afișate public.",
+	"send": "Trimite scrisoarea",
+	"send_failed": "Scrisoarea nu a putut fi trimisă. Încearcă din nou.",
+	"audio": "Audio",
+	"menu": "Meniu",
+	"language": "Limba",
+	"letters": "Scrisori",
+	"write_letter": "Scrie o scrisoare",
+	"letter": "Scrisoare",
+	"close": "Închide",
+	"explore_hint": "Trage ca să te rotești, apropie ca să zbori printre jucării"
 }

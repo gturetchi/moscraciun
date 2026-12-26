@@ -1,0 +1,8 @@
+.git
+.github
+.svelte-kit
+.env*
+build
+deploy
+node_modules
+*.md

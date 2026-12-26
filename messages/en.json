@@ -1,4 +1,25 @@
 {
 	"$schema": "https://inlang.com/schema/inlang-message-format",
-	"site_title": "Santa Claus"
+	"site_title": "Santa Claus",
+	"site_description": "Write Santa Claus a letter once more.",
+	"sound_hint": "Best with the sound on",
+	"question_when": "When did you last write a letter to Santa Claus?",
+	"question_then": "What did you wish for as a child?",
+	"question_now": "What do you wish for now?",
+	"write_here": "write here…",
+	"next": "Continue",
+	"contact_title": "Who is this letter from?",
+	"contact_name": "Your name (optional)",
+	"contact_details": "Email or phone (optional)",
+	"contact_note": "Your wish will appear on the letters page without your name. Your name and contact details are not shown publicly.",
+	"send": "Send the letter",
+	"send_failed": "The letter could not be sent. Please try again.",
+	"audio": "Audio",
+	"menu": "Menu",
+	"language": "Language",
+	"letters": "Letters",
+	"write_letter": "Write a letter",
+	"letter": "Letter",
+	"close": "Close",
+	"explore_hint": "Drag to look around, zoom to fly between the toys"
 }
